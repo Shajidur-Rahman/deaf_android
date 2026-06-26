@@ -2,6 +2,9 @@ package com.shajidur.disable_android_project
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
@@ -13,13 +16,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import android.util.Size
-import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,10 +51,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.shajidur.disable_android_project.ui.theme.Disable_android_projectTheme
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecognizerListener, TextToSpeech.OnInitListener {
+class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecognizerListener {
     private lateinit var cameraExecutor: ExecutorService
     private lateinit var gestureRecognizerHelper: GestureRecognizerHelper
     private var results by mutableStateOf<GestureRecognizerHelper.ResultBundle?>(null)
@@ -64,17 +72,19 @@ class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecogni
         "ILoveYou" to "WATER"
     )
 
-    // TTS State
-    private var tts: TextToSpeech? = null
-    private var lastSpokenTime = 0L
-    private val speechCooldown = 2500L // 2.5 seconds
-    private var lastSpokenWord = ""
+    // Audio Playback State
+    private var lastPlayedTime = 0L
+    private val playbackCooldown = 2500L
+    private var lastPlayedWord = ""
+    private var mediaPlayer: MediaPlayer? = null
+
+    // Recording State
+    private var mediaRecorder: MediaRecorder? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         cameraExecutor = Executors.newSingleThreadExecutor()
-        tts = TextToSpeech(this, this)
 
         gestureRecognizerHelper = GestureRecognizerHelper(
             context = this,
@@ -85,73 +95,207 @@ class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecogni
 
         setContent {
             Disable_android_projectTheme {
-                var hasCameraPermission by remember {
+                var permissionsGranted by remember {
                     mutableStateOf(
-                        ContextCompat.checkSelfPermission(
-                            this,
-                            Manifest.permission.CAMERA
-                        ) == PackageManager.PERMISSION_GRANTED
+                        checkPermission(Manifest.permission.CAMERA) &&
+                                checkPermission(Manifest.permission.RECORD_AUDIO)
                     )
                 }
 
                 val launcher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.RequestPermission(),
-                    onResult = { granted ->
-                        hasCameraPermission = granted
+                    contract = ActivityResultContracts.RequestMultiplePermissions(),
+                    onResult = { permissions ->
+                        permissionsGranted = permissions.values.all { it }
                     }
                 )
 
                 LaunchedEffect(key1 = true) {
-                    launcher.launch(Manifest.permission.CAMERA)
+                    launcher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
                 }
 
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    if (hasCameraPermission) {
-                        Box(modifier = Modifier.padding(innerPadding)) {
-                            CameraPreview(
-                                executor = cameraExecutor,
-                                onFrame = { imageProxy ->
-                                    gestureRecognizerHelper.recognizeLiveStream(
-                                        imageProxy = imageProxy,
-                                        isFrontCamera = true
-                                    )
-                                }
-                            )
-                            GestureOverlay(results)
+                var showSettings by remember { mutableStateOf(false) }
 
-                            // Gesture Label UI
-                            if (detectedGesture.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(bottom = 80.dp),
-                                    contentAlignment = Alignment.BottomCenter
-                                ) {
-                                    Text(
-                                        text = detectedGesture,
-                                        color = Color.White,
-                                        fontSize = 48.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(Color.Black.copy(alpha = 0.6f))
-                                            .padding(horizontal = 32.dp, vertical = 8.dp)
-                                    )
-                                }
+                if (permissionsGranted) {
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        floatingActionButton = {
+                            FloatingActionButton(onClick = { showSettings = !showSettings }) {
+                                Icon(
+                                    if (showSettings) Icons.Default.PlayArrow else Icons.Default.Settings,
+                                    contentDescription = if (showSettings) "Back to Camera" else "Settings"
+                                )
                             }
                         }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(text = "Camera permission is required")
+                    ) { innerPadding ->
+                        Box(modifier = Modifier.padding(innerPadding)) {
+                            if (showSettings) {
+                                RecordingScreen(gestureMap.values.toList())
+                            } else {
+                                CameraScreen()
+                            }
+                        }
+                    }
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(text = "Camera and Microphone permissions are required")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun checkPermission(permission: String): Boolean {
+        return ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    @Composable
+    fun CameraScreen() {
+        Box(modifier = Modifier.fillMaxSize()) {
+            CameraPreview(
+                executor = cameraExecutor,
+                onFrame = { imageProxy ->
+                    gestureRecognizerHelper.recognizeLiveStream(
+                        imageProxy = imageProxy,
+                        isFrontCamera = true
+                    )
+                }
+            )
+            GestureOverlay(results)
+
+            if (detectedGesture.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 80.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Text(
+                        text = detectedGesture,
+                        color = Color.White,
+                        fontSize = 48.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(horizontal = 32.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun RecordingScreen(gestures: List<String>) {
+        var currentlyRecording by remember { mutableStateOf<String?>(null) }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                Text("Record Voice for Signs", style = MaterialTheme.typography.headlineSmall)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+            items(gestures) { gesture ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (currentlyRecording == gesture) 
+                            MaterialTheme.colorScheme.errorContainer 
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(gesture, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            val file = File(filesDir, "${gesture}_audio.mp3")
+                            Text(
+                                if (file.exists()) "Audio recorded" else "No recording yet",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Row {
+                            IconButton(
+                                onClick = {
+                                    if (currentlyRecording == gesture) {
+                                        stopRecording()
+                                        currentlyRecording = null
+                                    } else {
+                                        startRecording(gesture)
+                                        currentlyRecording = gesture
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    if (currentlyRecording == gesture) Icons.Default.Stop else Icons.Default.Mic,
+                                    contentDescription = "Record",
+                                    tint = if (currentlyRecording == gesture) Color.Red else MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            IconButton(
+                                onClick = { playAudio(gesture) },
+                                enabled = File(filesDir, "${gesture}_audio.mp3").exists()
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = "Play")
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    private fun startRecording(gesture: String) {
+        val file = File(filesDir, "${gesture}_audio.mp3")
+        try {
+            mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(this)
+            } else {
+                MediaRecorder()
+            }.apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setOutputFile(file.absolutePath)
+                prepare()
+                start()
+            }
+            Log.d("MainActivity", "Started recording: ${file.absolutePath}")
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Recording failed", e)
+        }
+    }
+
+    private fun stopRecording() {
+        try {
+            mediaRecorder?.apply {
+                stop()
+                release()
+            }
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Stop recording failed", e)
+        }
+        mediaRecorder = null
+    }
+
+    private fun playAudio(gesture: String) {
+        val file = File(filesDir, "${gesture}_audio.mp3")
+        if (!file.exists()) return
+
+        try {
+            mediaPlayer?.release()
+            mediaPlayer = MediaPlayer().apply {
+                setDataSource(file.absolutePath)
+                prepare()
+                start()
+            }
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Playback failed", e)
         }
     }
 
@@ -165,25 +309,20 @@ class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecogni
             detectedGesture = mappedGesture
 
             if (mappedGesture.isNotEmpty()) {
-                speakGesture(mappedGesture)
+                handleGestureAudio(mappedGesture)
             }
         } else {
             detectedGesture = ""
         }
     }
 
-    private fun speakGesture(word: String) {
+    private fun handleGestureAudio(word: String) {
         val currentTime = System.currentTimeMillis()
-        if (word != lastSpokenWord || (currentTime - lastSpokenTime > speechCooldown)) {
-            tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, null)
-            lastSpokenTime = currentTime
-            lastSpokenWord = word
-        }
-    }
-
-    override fun onInit(p0: Int) {
-        if (p0 == TextToSpeech.SUCCESS) {
-            tts?.language = Locale.US
+        // Play if gesture changed OR cooldown passed
+        if (word != lastPlayedWord || (currentTime - lastPlayedTime > playbackCooldown)) {
+            playAudio(word)
+            lastPlayedTime = currentTime
+            lastPlayedWord = word
         }
     }
 
@@ -195,8 +334,8 @@ class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecogni
         super.onDestroy()
         cameraExecutor.shutdown()
         gestureRecognizerHelper.clearGestureRecognizer()
-        tts?.stop()
-        tts?.shutdown()
+        mediaPlayer?.release()
+        mediaRecorder?.release()
     }
 }
 
