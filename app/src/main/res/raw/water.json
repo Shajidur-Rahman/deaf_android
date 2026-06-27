@@ -1,0 +1,145 @@
+[{
+  "version": "1.0",
+  "image": {
+    "name": "/var/www/imageconvert_usr/data/www/imageconvert.org/image/public/uploadt/Screenshot_20260627-030933.jpg",
+    "permissions": 644,
+    "format": "JSON",
+    "formatDescription": "The image format and characteristics",
+    "mimeType": "application/json",
+    "class": "DirectClass",
+    "geometry": {
+      "width": 978,
+      "height": 842,
+      "x": 0,
+      "y": 0
+    },
+    "units": "Undefined",
+    "type": "TrueColor",
+    "endianness": "Undefined",
+    "colorspace": "sRGB",
+    "depth": 8,
+    "baseDepth": 8,
+    "channelDepth": {
+      "red": 8,
+      "green": 8,
+      "blue": 8
+    },
+    "pixels": 823476,
+    "imageStatistics": {
+      "all": {
+        "min": 0,
+        "max": 255,
+        "mean": 55.9403,
+        "standardDeviation": 74.874,
+        "kurtosis": -0.418077,
+        "skewness": 1.0163,
+        "entropy": 0.60402
+      }
+    },
+    "channelStatistics": {
+      "red": {
+        "min": 0,
+        "max": 255,
+        "mean": 63.9533,
+        "standardDeviation": 83.8836,
+        "kurtosis": -0.863958,
+        "skewness": 0.857738,
+        "entropy": 0.605709
+      },
+      "green": {
+        "min": 0,
+        "max": 251,
+        "mean": 55.8149,
+        "standardDeviation": 74.9214,
+        "kurtosis": -0.412652,
+        "skewness": 1.00801,
+        "entropy": 0.60029
+      },
+      "blue": {
+        "min": 0,
+        "max": 240,
+        "mean": 48.0527,
+        "standardDeviation": 65.8171,
+        "kurtosis": -0.106185,
+        "skewness": 1.1162,
+        "entropy": 0.606061
+      }
+    },
+    "renderingIntent": "Perceptual",
+    "gamma": 0.454545,
+    "chromaticity": {
+      "redPrimary": {
+        "x": 0.64,
+        "y": 0.33
+      },
+      "greenPrimary": {
+        "x": 0.3,
+        "y": 0.6
+      },
+      "bluePrimary": {
+        "x": 0.15,
+        "y": 0.06
+      },
+      "whitePrimary": {
+        "x": 0.3127,
+        "y": 0.329
+      }
+    },
+    "backgroundColor": "#FFFFFF",
+    "borderColor": "#DFDFDF",
+    "matteColor": "#BDBDBD",
+    "transparentColor": "#000000",
+    "interlace": "None",
+    "intensity": "Undefined",
+    "compose": "Over",
+    "pageGeometry": {
+      "width": 978,
+      "height": 842,
+      "x": 0,
+      "y": 0
+    },
+    "dispose": "Undefined",
+    "iterations": 0,
+    "compression": "JPEG",
+    "quality": 100,
+    "orientation": "Undefined",
+    "properties": {
+      "date:create": "2026-06-26T21:40:33+00:00",
+      "date:modify": "2026-06-26T21:40:33+00:00",
+      "date:timestamp": "2026-06-26T21:40:39+00:00",
+      "exif:DateTimeOriginal": "2026:06:27 03:09:33",
+      "exif:ExifOffset": "62",
+      "exif:ExposureTime": "0/10000",
+      "exif:Flash": "0",
+      "exif:FNumber": "0/10000",
+      "exif:FocalLengthIn35mmFilm": "0",
+      "exif:ImageLength": "842",
+      "exif:ImageWidth": "978",
+      "exif:LightSource": "0",
+      "exif:PhotographicSensitivity": "0",
+      "exif:SubSecTimeOriginal": "767",
+      "exif:WhiteBalance": "0",
+      "icc:copyright": "Google Inc. 2016",
+      "icc:description": "Display P3 Gamut with sRGB Transfer",
+      "jpeg:colorspace": "2",
+      "jpeg:sampling-factor": "2x2,1x1,1x1",
+      "signature": "5d64f35b9cfbd7784f50f4ae55d1f1a211957dd9dddf407ffc506eb16def2836"
+    },
+    "profiles": {
+      "exif": {
+        "length": 218
+      },
+      "icc": {
+        "length": 520
+      }
+    },
+    "tainted": false,
+    "filesize": "287779B",
+    "numberPixels": "823476",
+    "pixelsPerSecond": "96.8644MB",
+    "userTime": "0.000u",
+    "elapsedTime": "0:01.008",
+    "version": "ImageMagick 6.9.12-98 Q16 x86_64 18038 https://legacy.imagemagick.org"
+  }
+}
+]

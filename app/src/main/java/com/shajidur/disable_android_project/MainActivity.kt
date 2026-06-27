@@ -31,6 +31,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import com.airbnb.lottie.compose.*
 import java.util.*
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -131,7 +136,10 @@ class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecogni
                             if (showSettings) {
                                 RecordingScreen(gestureMap.values.toList())
                             } else {
-                                CameraScreen()
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    SpeechToSignScreen(modifier = Modifier.weight(1f))
+                                    CameraScreen(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -149,8 +157,8 @@ class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecogni
     }
 
     @Composable
-    fun CameraScreen() {
-        Box(modifier = Modifier.fillMaxSize()) {
+    fun CameraScreen(modifier: Modifier = Modifier) {
+        Box(modifier = modifier.fillMaxSize()) {
             CameraPreview(
                 executor = cameraExecutor,
                 onFrame = { imageProxy ->
@@ -180,6 +188,109 @@ class MainActivity : ComponentActivity(), GestureRecognizerHelper.GestureRecogni
                             .padding(horizontal = 32.dp, vertical = 8.dp)
                     )
                 }
+            }
+        }
+    }
+
+    @Composable
+    fun SpeechToSignScreen(modifier: Modifier = Modifier) {
+        var animationRes by remember { mutableIntStateOf(R.raw.idle) }
+        var recognizedText by remember { mutableStateOf("") }
+        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(animationRes))
+        val progress by animateLottieCompositionAsState(
+            composition,
+            iterations = LottieConstants.IterateForever
+        )
+
+        val context = LocalContext.current
+        val speechRecognizer = remember { SpeechRecognizer.createSpeechRecognizer(context) }
+
+        DisposableEffect(Unit) {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            }
+
+            val listener = object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    Log.d("SpeechToSign", "Ready for speech")
+                }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) {
+                    Log.e("SpeechToSign", "Error: $error")
+                    speechRecognizer.startListening(intent)
+                }
+                override fun onResults(results: Bundle?) {
+                    val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    if (!matches.isNullOrEmpty()) {
+                        val text = matches[0].lowercase()
+                        recognizedText = text
+                        animationRes = when {
+                            text.contains("hello") || text.contains("salam") -> R.raw.salam
+                            text.contains("water") -> R.raw.water
+                            text.contains("help") -> R.raw.help
+                            text.contains("yes") -> R.raw.yes
+                            text.contains("no") -> R.raw.no
+                            else -> R.raw.idle
+                        }
+                    } else {
+                        animationRes = R.raw.idle
+                    }
+                    speechRecognizer.startListening(intent)
+                }
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    if (!matches.isNullOrEmpty()) {
+                        val text = matches[0].lowercase()
+                        recognizedText = text
+                        animationRes = when {
+                            text.contains("hello") || text.contains("salam") -> R.raw.salam
+                            text.contains("water") -> R.raw.water
+                            text.contains("help") -> R.raw.help
+                            text.contains("yes") -> R.raw.yes
+                            text.contains("no") -> R.raw.no
+                            else -> animationRes
+                        }
+                    }
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            }
+
+            speechRecognizer.setRecognitionListener(listener)
+            speechRecognizer.startListening(intent)
+
+            onDispose {
+                speechRecognizer.destroy()
+            }
+        }
+
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(Color.Black)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            LottieAnimation(
+                composition = composition,
+                progress = { progress },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (recognizedText.isNotEmpty()) {
+                Text(
+                    text = recognizedText,
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 20.sp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp)
+                        .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                )
             }
         }
     }
